@@ -1,0 +1,46 @@
+
+name: Build SpatialDesk Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'SpatialDesk_Phone_Cloud_Build.zip'
+      - '.github/workflows/main.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract Android project
+        run: |
+          unzip -q SpatialDesk_Phone_Cloud_Build.zip -d extracted
+          find extracted -name gradlew -type f
+
+      - name: Download hand tracking model
+        run: |
+          mkdir -p extracted/SpatialDeskNative/app/src/main/assets
+          curl -L "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" \
+            -o extracted/SpatialDeskNative/app/src/main/assets/hand_landmarker.task
+
+      - name: Build APK
+        run: |
+          cd extracted/SpatialDeskNative
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: spatial-desk-debug-apk
+          path: extracted/SpatialDeskNative/app/build/outputs/apk/debug/*.apk
